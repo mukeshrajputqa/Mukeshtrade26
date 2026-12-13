@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: sub10-trader-dashboard
+    runtime: node
+    plan: free
+    buildCommand: "node --version"
+    startCommand: "npm start"
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: SEC_USER_AGENT
+        sync: false

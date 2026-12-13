@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>$1–$10 Safe Stock Scanner & Top-3 Pattern Dashboard</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- Header -->
+  <header class="header">
+    <div class="brand">
+      <div class="brand-logo">$3</div>
+      <div>
+        <h1>Sub-$10 Safe Setup Scanner</h1>
+        <div class="brand-sub">11-Skill Pipeline • $1–$10 Scan • All Patterns • News/8-K • Dilution Safety Guard</div>
+      </div>
+    </div>
+
+    <div class="header-controls">
+      <span id="clockPill" class="pill"><span class="dot"></span> Loading NYSE Clock...</span>
+      <span class="pill pill-violet">PAPER / RESEARCH MODE</span>
+      <select id="scanModeSelect" class="mode-select" title="Select Live Real Market Scan or Offline Demo">
+        <option value="live" selected>Live Market (Real Prices)</option>
+        <option value="demo">Demo Mode (Offline Fixtures)</option>
+      </select>
+      <select id="scanDepthSelect" class="mode-select" title="How many top liquid/momentum $1-$10 stocks to deep-scan">
+        <option value="40">Scan Top 40</option>
+        <option value="80" selected>Scan Top 80</option>
+        <option value="120">Scan Top 120</option>
+      </select>
+      <button id="runScanBtn" class="btn btn-primary">▶ Run Live Scan</button>
+      <button id="alertsBtn" class="btn">🔔 Alerts <span id="alertsCount" class="pill pill-cyan" style="padding:1px 7px;font-size:11px">0</span></button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Data Mode Transparency Banner -->
+    <div id="modeBanner" style="display:none;margin-bottom:12px;padding:10px 14px;border-radius:9px;font-size:12.5px;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"></div>
+
+    <!-- Live Custom Watchlist & SEC EDGAR Setup Bar -->
+    <div class="panel" style="margin-bottom:14px">
+      <div class="panel-body" style="padding:10px 14px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex:1;min-width:280px">
+          <span style="font-size:12px;font-weight:600;color:var(--text-secondary)">Custom Tickers:</span>
+          <input id="customTickersInput" type="text" placeholder="Optional: e.g. AMC, NOK, NIO, GRAB, BTG, ADT (blank = full US $1–$10 market)"
+            style="flex:1;min-width:220px;padding:6px 10px;border-radius:8px;border:1px solid var(--border-bright);background:var(--bg-surface);color:var(--text-primary);font-family:var(--mono);font-size:12px" />
+          <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--text-secondary);cursor:pointer;white-space:nowrap">
+            <input type="checkbox" id="autoRefreshToggle" /> Auto-refresh (5m)
+          </label>
+        </div>
+        <div id="secSetupWrap" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
+          <input id="secUaInput" type="text" placeholder="SEC User-Agent: Your Name you@email.com"
+            style="width:255px;padding:6px 10px;border-radius:8px;border:1px solid var(--border-bright);background:var(--bg-surface);color:var(--text-primary);font-size:12px" />
+          <button id="saveSecUaBtn" class="btn" style="padding:6px 11px;font-size:12px">Enable SEC 8-K/424B5</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Scan Progress -->
+    <div id="progressWrap" class="progress-bar-wrap">
+      <div style="display:flex;justify-content:space-between;font-size:12.5px">
+        <strong id="progressLabel">Initializing 10-stage scan pipeline...</strong>
+        <span id="progressPct" class="mono">0%</span>
+      </div>
+      <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
+    </div>
+
+    <!-- KPI Strip -->
+    <section class="kpi-strip" id="kpiStrip"></section>
+
+    <!-- Hero Top 3 Safe Picks -->
+    <section>
+      <div class="section-head">
+        <h2>🏆 Top 3 Risk-Filtered $1–$10 Setups</h2>
+        <span id="regimeNote" class="section-note">Loading scan summary...</span>
+      </div>
+      <div id="top3Podium" class="podium-grid"></div>
+    </section>
+
+    <!-- Interactive Deep-Dive Split View -->
+    <section class="split-grid">
+      <!-- Left: Candlestick + Pattern Overlay Chart -->
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <strong id="chartTitle" style="font-size:16px" class="mono">Select a Stock</strong>
+            <span id="chartSubtitle" style="margin-left:8px;font-size:12px;color:var(--text-secondary)"></span>
+          </div>
+          <div class="chart-toolbar">
+            <button class="chip-toggle active" data-opt="overlays">Pattern Geometry</button>
+            <button class="chip-toggle active" data-opt="ema9" style="color:#38bdf8">EMA 9</button>
+            <button class="chip-toggle active" data-opt="ema20" style="color:#fbbf24">EMA 20</button>
+            <button class="chip-toggle active" data-opt="ema50" style="color:#a78bfa">EMA 50</button>
+            <button class="chip-toggle" data-opt="sma200" style="color:#f472b6">SMA 200</button>
+            <select id="barCountSelect" class="mode-select" style="padding:4px 8px;font-size:11px">
+              <option value="65">65D</option>
+              <option value="110" selected>110D</option>
+              <option value="130">130D</option>
+            </select>
+          </div>
+        </div>
+        <div id="crosshairReadout" class="crosshair-readout">Hover candles to inspect OHLCV & moving averages</div>
+        <div class="chart-canvas-wrap">
+          <canvas id="priceChartCanvas"></canvas>
+        </div>
+      </div>
+
+      <!-- Right: 4-Tab Intelligence Inspector -->
+      <div class="panel">
+        <div class="tabs" id="intelTabs">
+          <button class="tab-btn active" data-tab="safety">🛡 Safety & Dilution</button>
+          <button class="tab-btn" data-tab="patterns">📐 All Patterns</button>
+          <button class="tab-btn" data-tab="news">📰 News & 8-K</button>
+          <button class="tab-btn" data-tab="fundamentals">📊 SEC & Flow</button>
+        </div>
+        <div id="intelContent" class="intel-scroll"></div>
+      </div>
+    </section>
+
+    <!-- Interactive Risk & Position Sizer -->
+    <section class="panel" style="margin-bottom:24px">
+      <div class="panel-head">
+        <div>
+          <strong style="font-size:15px">⚖️ Risk Gatekeeper & Position Sizer (Skill 09 — Paper Plan Only)</strong>
+          <span class="section-note" style="margin-left:10px">ATR & stop-loss sizing with sequential cash-buffer enforcement</span>
+        </div>
+        <span id="riskSummaryPill" class="pill pill-green">Ready</span>
+      </div>
+      <div class="panel-body">
+        <div class="risk-grid">
+          <div>
+            <div class="form-row">
+              <label><span>Account Budget ($)</span><span class="mono" id="lblBudget">$5,000</span></label>
+              <input type="number" id="inBudget" value="5000" min="500" step="250" />
+            </div>
+            <div class="form-row">
+              <label><span>Max Risk Per Trade (%)</span><span class="mono" id="lblRisk">1.5%</span></label>
+              <input type="number" id="inRiskPct" value="1.5" min="0.25" max="5" step="0.25" />
+            </div>
+            <div class="form-row">
+              <label><span>Cash Buffer (%)</span><span class="mono" id="lblBuffer">20%</span></label>
+              <input type="number" id="inCashBuf" value="20" min="0" max="80" step="5" />
+            </div>
+            <div class="form-row">
+              <label><span>Max Position Cap (%)</span><span class="mono" id="lblPosCap">20%</span></label>
+              <input type="number" id="inPosCap" value="20" min="5" max="40" step="5" />
+            </div>
+            <button id="recalcRiskBtn" class="btn btn-primary" style="width:100%;justify-content:center">Recalculate Paper Trade Plan</button>
+          </div>
+          <div class="table-wrap" id="riskPlanTable"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Full $1-$10 Scanner & Disqualified Traps Table -->
+    <section class="panel">
+      <div class="panel-head">
+        <div class="tabs" style="border:none;background:none" id="scannerTabs">
+          <button class="tab-btn active" data-scan-tab="eligible">✅ Eligible & Runner-Ups (<span id="cntEligible">0</span>)</button>
+          <button class="tab-btn" data-scan-tab="disqualified">🚫 Disqualified Traps Blocked (<span id="cntDisq">0</span>)</button>
+        </div>
+        <div class="filter-bar">
+          <input type="text" id="searchInput" placeholder="Search ticker or pattern..." />
+          <select id="sectorFilter"><option value="ALL">All Sectors</option></select>
+          <select id="minSafetyFilter">
+            <option value="0">Any Safety Score</option>
+            <option value="70">Safety ≥ 70 (Safe)</option>
+            <option value="85">Safety ≥ 85 (Strict)</option>
+          </select>
+        </div>
+      </div>
+      <div class="table-wrap" id="scannerTableWrap"></div>
+    </section>
+
+    <footer class="footer">
+      <strong>Not financial advice — educational and systematic research tooling only.</strong>
+      Stocks priced between $1 and $10 carry elevated volatility and risk of loss. "Safety Score" measures objective historical SEC filing, dilution, cash-runway, and liquidity filters and never guarantees future performance. Free public quotes may be delayed (~15m). Nothing in this dashboard auto-executes real brokerage orders.
+    </footer>
+  </main>
+
+  <!-- Alerts Slide-over Drawer -->
+  <div id="drawerBackdrop" class="drawer-backdrop"></div>
+  <aside id="alertsDrawer" class="drawer">
+    <div class="panel-head">
+      <strong>🔔 Breakout, Stop & SEC 8-K Alerts</strong>
+      <button id="closeDrawerBtn" class="btn" style="padding:4px 10px">✕</button>
+    </div>
+    <div id="alertsBody" class="intel-scroll" style="max-height:none;flex:1"></div>
+  </aside>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

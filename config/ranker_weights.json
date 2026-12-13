@@ -1,0 +1,12 @@
+{
+  "safety": 0.30,
+  "pattern": 0.25,
+  "technical": 0.15,
+  "news": 0.15,
+  "fundamentals": 0.10,
+  "smart_money": 0.05,
+  "min_safety_score": 70,
+  "min_news_score": 45,
+  "min_risk_reward": 1.8,
+  "max_same_sector_in_top3": 2
+}

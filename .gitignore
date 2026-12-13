@@ -1,0 +1,12 @@
+# Generated runtime scan data & caches (regenerated automatically on boot)
+data/
+
+# Environment secrets & logs
+.env
+.env.local
+*.log
+
+# Node & OS artifacts
+node_modules/
+.DS_Store
+Thumbs.db

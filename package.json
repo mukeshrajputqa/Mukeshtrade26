@@ -1,0 +1,15 @@
+{
+  "name": "gemini-trader-dashboard",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "$1-$10 Safe Stock Scanner, News/8-K Analyzer, All-Pattern Engine & Top-3 Picks Dashboard powered by 11 Gemini Trader Skills",
+  "scripts": {
+    "start": "node backend/server.mjs",
+    "scan:demo": "node backend/pipeline.mjs --mode demo",
+    "scan:live": "node backend/pipeline.mjs --mode live",
+    "test": "node --test tests/pipeline.test.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

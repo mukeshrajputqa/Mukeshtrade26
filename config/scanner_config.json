@@ -1,0 +1,11 @@
+{
+  "price_min": 1.0,
+  "price_max": 10.0,
+  "allowed_exchanges": ["NYSE", "NASDAQ", "AMEX"],
+  "min_avg_vol_20d": 500000,
+  "min_avg_dollar_vol_20d": 2000000,
+  "min_market_cap": 50000000,
+  "min_history_bars": 60,
+  "max_spread_pct": 1.5,
+  "blocked_tickers": []
+}

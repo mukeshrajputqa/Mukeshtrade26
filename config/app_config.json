@@ -1,0 +1,13 @@
+{
+  "port": 3000,
+  "default_mode": "live",
+  "sec_user_agent": "",
+  "live_scan_cooldown_sec": 15,
+  "max_live_candidates": 80,
+  "default_live_watchlist": [
+    "SOFI", "PLTR", "F", "NU", "RKLB", "BBAI", "ACHR", "JOBY",
+    "MARA", "RIOT", "CLSK", "LCID", "NIO", "SNAP", "GRAB", "VALE",
+    "GOLD", "BTG", "KGC", "UEC", "DNN", "PLUG", "CHPT", "OPEN",
+    "CLOV", "HIMS", "HOOD", "AAL", "CCL", "NCLH", "LUMN", "NOK"
+  ]
+}
