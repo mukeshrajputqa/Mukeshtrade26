@@ -69,10 +69,31 @@
     <!-- KPI Strip -->
     <section class="kpi-strip" id="kpiStrip"></section>
 
+    <!-- Strategy Mode Switcher: Keep Swing (Daily) + Optional Day Trade (5m Intraday) -->
+    <section class="strategy-bar">
+      <div class="strategy-pills">
+        <button id="stratSwingBtn" class="strategy-btn active-swing" data-strategy="swing">
+          📈 Swing Trade <span class="pill" style="padding:1px 7px;font-size:10.5px">Daily • 1–6 Wks</span>
+        </button>
+        <button id="stratDayBtn" class="strategy-btn" data-strategy="daytrade">
+          ⚡ Day Trade <span class="pill pill-amber" style="padding:1px 7px;font-size:10.5px">Optional • 5m Same Day</span>
+        </button>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <span id="strategyMeta" style="font-size:12px;color:var(--text-secondary)">Daily candlestick patterns • Hold 1–6 weeks</span>
+        <button id="refreshDayBtn" class="btn" style="display:none;padding:5px 11px;font-size:12px">⚡ Refresh 5m Intraday</button>
+      </div>
+    </section>
+
+    <!-- Optional Day Trade Reminder Banner -->
+    <div id="daytradeNotice" class="daytrade-notice">
+      <div><strong>⚡ INTRADAY DAY-TRADE MODE (5m Candles + Session VWAP):</strong> Same-day setups only — plan to close before <strong>3:50 PM ET</strong>. Free quotes may lag real-time tape; always confirm live bid/ask on your broker and mind US PDT rules (&lt;$25k margin).</div>
+    </div>
+
     <!-- Hero Top 3 Safe Picks -->
     <section>
       <div class="section-head">
-        <h2>🏆 Top 3 Risk-Filtered $1–$10 Setups</h2>
+        <h2 id="podiumHeading">🏆 Top 3 Risk-Filtered $1–$10 Swing Setups</h2>
         <span id="regimeNote" class="section-note">Loading scan summary...</span>
       </div>
       <div id="top3Podium" class="podium-grid"></div>

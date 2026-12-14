@@ -24,6 +24,18 @@ function findSwingPivots(bars, lookback = 4) {
 
 function round2(v) { return Number(v.toFixed(2)); }
 
+const PATTERN_HORIZON = {
+  'Bull Flag': '1–3 weeks',
+  'Bollinger Squeeze Breakout': '1–3 weeks',
+  'Uptrend EMA20 Pullback Bounce': '1–3 weeks',
+  'Ascending Triangle': '2–6 weeks',
+  'Double Bottom (W)': '2–6 weeks',
+  'VCP Volatility Contraction': '2–6 weeks',
+  'Breakout & Retest': '2–6 weeks',
+  'Cup & Handle': '1–3 months',
+  'Golden Cross (50/200)': '1–3 months'
+};
+
 function makeSetup({ name, bias, status, confidence, entry, stop, target, volConfirmed, detectedOn, overlays }) {
   const risk = bias === 'BULLISH' ? entry - stop : stop - entry;
   const reward = bias === 'BULLISH' ? target - entry : entry - target;
@@ -38,6 +50,7 @@ function makeSetup({ name, bias, status, confidence, entry, stop, target, volCon
     invalidation_stop: round2(stop),
     measured_target: round2(target),
     risk_reward: rr,
+    est_horizon: PATTERN_HORIZON[name] || '2–4 weeks',
     volume_confirmed: Boolean(volConfirmed),
     detected_on: detectedOn,
     overlay_points: overlays

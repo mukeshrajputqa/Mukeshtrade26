@@ -112,6 +112,7 @@ export function rankUniverse({ universe, technicals, patterns, news, fundamental
       scores,
       trend_regime: t?.trend_regime || 'UNKNOWN',
       primary_pattern: primary ? `${primary.name} (${primary.status.replace('_', ' ')})` : 'None',
+      est_horizon: primary?.est_horizon || '2–4 weeks',
       candlestick_signal: p?.candlestick_signal || 'Neutral',
       news_sentiment: n?.sentiment_label || 'NEUTRAL',
       setup_levels: setupLevels,

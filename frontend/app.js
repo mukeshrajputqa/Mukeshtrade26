@@ -2,6 +2,9 @@ import { TradingPatternChart } from './chart.js';
 
 const state = {
   health: null,
+  strategy: 'swing', // 'swing' (Daily 1d) | 'daytrade' (Intraday 5m)
+  swingPayload: null,
+  daytradePayload: null,
   top3Payload: null,
   scannerPayload: null,
   alertsPayload: null,
@@ -195,6 +198,7 @@ function renderTop3() {
         <div class="badge-row">
           ${safetyPillHtml(p.safety_badge, p.scores.safety)}
           <span class="pill pill-cyan">📐 ${p.primary_pattern}</span>
+          <span class="pill ${state.strategy === 'daytrade' ? 'pill-amber' : 'pill-violet'}">⏱ ${p.est_horizon || (state.strategy === 'daytrade' ? 'Same Day (<3:50 PM ET)' : '2–4 weeks')}</span>
           ${sentimentPillHtml(p.news_sentiment, p.scores.news)}
         </div>
 
@@ -353,10 +357,12 @@ async function selectTicker(sym) {
   renderScannerTable();
 
   try {
-    const detail = await apiGet(`/api/ticker/${encodeURIComponent(sym)}`);
+    const tfParam = state.strategy === 'daytrade' ? '?tf=5m' : '?tf=1d';
+    const detail = await apiGet(`/api/ticker/${encodeURIComponent(sym)}${tfParam}`);
     state.selectedDetail = detail;
+    const tfTag = detail.timeframe === '5m' ? '5m Intraday + VWAP' : 'Daily 1d';
     $('chartTitle').textContent = `${detail.ticker} — $${detail.candidate.price.toFixed(2)}`;
-    $('chartSubtitle').textContent = `${detail.candidate.company_name} (${detail.candidate.exchange}) • ${detail.patterns?.primary_setup || 'Scanning'}`;
+    $('chartSubtitle').textContent = `${detail.candidate.company_name} (${detail.candidate.exchange}) • ${tfTag} • ${detail.patterns?.primary_setup || 'Scanning'}`;
 
     const primary = detail.patterns?.primary_pattern_obj;
     const setupLevels = primary && primary.bias === 'BULLISH' ? {
@@ -382,6 +388,7 @@ function renderRiskPlan(plan) {
     <tr onclick="window.__selectTicker('${p.ticker}')">
       <td class="mono"><strong>#${p.rank} ${p.ticker}</strong></td>
       <td><span class="pill ${p.verdict === 'PASS' ? 'pill-green' : 'pill-rose'}" style="padding:2px 8px;font-size:11px">${p.verdict}</span></td>
+      <td><span class="pill ${state.strategy === 'daytrade' ? 'pill-amber' : 'pill-violet'}" style="padding:2px 7px;font-size:10.5px">${p.est_horizon || (state.strategy === 'daytrade' ? 'Same Day' : '2–4 weeks')}</span></td>
       <td class="mono">${p.shares}</td>
       <td class="mono">$${p.entry_price.toFixed(2)}</td>
       <td class="mono" style="color:var(--rose)">$${p.stop_loss.toFixed(2)}</td>
@@ -397,11 +404,11 @@ function renderRiskPlan(plan) {
     <table>
       <thead>
         <tr>
-          <th>Pick</th><th>Gate</th><th>Shares</th><th>Entry</th><th>Stop</th><th>Target</th>
+          <th>Pick</th><th>Gate</th><th>Est. Horizon</th><th>Shares</th><th>Entry</th><th>Stop</th><th>Target</th>
           <th>Position</th><th>Max Risk</th><th>Target Gain</th><th>Audit / Reason</th>
         </tr>
       </thead>
-      <tbody>${rows || '<tr><td colspan="10" style="color:var(--text-muted)">No eligible Top-3 setups to size.</td></tr>'}</tbody>
+      <tbody>${rows || '<tr><td colspan="11" style="color:var(--text-muted)">No eligible Top-3 setups to size in this mode.</td></tr>'}</tbody>
     </table>
   `;
 }
@@ -490,33 +497,83 @@ function populateSectors() {
   if (sectors.includes(prev)) sel.value = prev;
 }
 
+function applyActiveStrategy() {
+  const isDay = state.strategy === 'daytrade';
+  $('stratSwingBtn').className = `strategy-btn ${!isDay ? 'active-swing' : ''}`;
+  $('stratDayBtn').className = `strategy-btn ${isDay ? 'active-day' : ''}`;
+  $('daytradeNotice').classList.toggle('active', isDay);
+  $('refreshDayBtn').style.display = isDay ? 'inline-flex' : 'none';
+  $('podiumHeading').textContent = isDay
+    ? '⚡ Optional Top 3 Intraday $1–$10 Day-Trade Setups (5m)'
+    : '🏆 Top 3 Risk-Filtered $1–$10 Swing Setups (Daily)';
+  $('strategyMeta').textContent = isDay
+    ? '5m intraday candles • ORB 30m, VWAP Reclaim, 5m Bull Flag, PDH Break • Same-day exit'
+    : 'Daily candlestick patterns • Hold 1–6 weeks (1–3 mos for Cup & Handle)';
+
+  const active = isDay && state.daytradePayload ? state.daytradePayload : state.swingPayload;
+  state.top3Payload = active;
+
+  if (isDay && state.daytradePayload?.top3) {
+    const dt = state.daytradePayload.top3;
+    state.scannerPayload = {
+      as_of: dt.as_of,
+      counts: dt.counts,
+      eligible: [...(dt.top3 || []), ...(dt.runner_ups || [])],
+      disqualified: dt.disqualified || []
+    };
+  } else if (state.swingScannerPayload) {
+    state.scannerPayload = state.swingScannerPayload;
+  }
+
+  renderKpis();
+  renderTop3();
+  renderRiskPlan(state.top3Payload?.trade_plan);
+  populateSectors();
+  renderScannerTable();
+
+  const firstSym = state.top3Payload?.top3?.top3?.[0]?.ticker || state.scannerPayload?.eligible?.[0]?.ticker;
+  if (firstSym) selectTicker(firstSym);
+}
+
 async function loadAllData() {
-  const [health, top3Payload, scannerPayload, alertsPayload] = await Promise.all([
+  const [health, swingPayload, swingScanner, alertsPayload, daytradePayload] = await Promise.all([
     apiGet('/api/health'),
     apiGet('/api/top3'),
     apiGet('/api/scanner'),
-    apiGet('/api/alerts')
+    apiGet('/api/alerts'),
+    apiGet('/api/daytrade').catch(() => null)
   ]);
   state.health = health;
-  state.top3Payload = top3Payload;
-  state.scannerPayload = scannerPayload;
+  state.swingPayload = swingPayload;
+  state.swingScannerPayload = swingScanner;
+  state.daytradePayload = daytradePayload;
   state.alertsPayload = alertsPayload;
 
-  $('scanModeSelect').value = top3Payload.mode || 'live';
-  renderModeBanner(top3Payload.mode, top3Payload.top3?.as_of, health.sec_user_agent_configured);
+  $('scanModeSelect').value = swingPayload.mode || 'live';
+  renderModeBanner(swingPayload.mode, swingPayload.top3?.as_of, health.sec_user_agent_configured);
   if (health.sec_user_agent_configured && $('secSetupWrap')) {
     $('secSetupWrap').innerHTML = '<span class="pill pill-green">✓ SEC EDGAR 8-K / XBRL / 424B5 Active</span>';
   }
   renderClock(health.clock);
-  renderKpis();
-  renderTop3();
-  renderRiskPlan(top3Payload.trade_plan);
-  populateSectors();
-  renderScannerTable();
   renderAlerts();
+  applyActiveStrategy();
+}
 
-  const firstSym = state.selectedTicker || top3Payload.top3.top3[0]?.ticker || scannerPayload.eligible[0]?.ticker;
-  if (firstSym) await selectTicker(firstSym);
+async function refreshDayTradeOnly() {
+  const btn = $('refreshDayBtn');
+  btn.disabled = true;
+  btn.textContent = 'Refreshing 5m...';
+  try {
+    const mode = $('scanModeSelect').value;
+    const res = await apiPost(`/api/daytrade/run?mode=${encodeURIComponent(mode)}`, { mode });
+    state.daytradePayload = { mode: res.mode, top3: res.top3, trade_plan: res.trade_plan };
+    applyActiveStrategy();
+  } catch (err) {
+    alert(`Intraday refresh error: ${err.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '⚡ Refresh 5m Intraday';
+  }
 }
 
 async function triggerScan() {
@@ -593,12 +650,15 @@ async function recalcRisk() {
   $('lblPosCap').textContent = `${posCap}%`;
 
   const plan = await apiPost('/api/risk/calculate', {
+    strategy: state.strategy,
     account_budget_usd: budget,
     max_risk_per_trade_pct: riskPct,
     cash_buffer_pct: cashBuf,
     max_position_pct: posCap,
     persist: true
   });
+  if (state.strategy === 'daytrade' && state.daytradePayload) state.daytradePayload.trade_plan = plan;
+  else if (state.swingPayload) state.swingPayload.trade_plan = plan;
   state.top3Payload.trade_plan = plan;
   renderRiskPlan(plan);
   renderKpis();
@@ -612,6 +672,17 @@ function initEvents() {
 
   $('runScanBtn').addEventListener('click', triggerScan);
   $('recalcRiskBtn').addEventListener('click', recalcRisk);
+  if ($('refreshDayBtn')) $('refreshDayBtn').addEventListener('click', refreshDayTradeOnly);
+  document.querySelectorAll('.strategy-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      state.strategy = btn.dataset.strategy;
+      if (state.strategy === 'daytrade' && !state.daytradePayload) {
+        await refreshDayTradeOnly();
+      } else {
+        applyActiveStrategy();
+      }
+    });
+  });
   if ($('saveSecUaBtn')) $('saveSecUaBtn').addEventListener('click', saveSecUa);
   if ($('customTickersInput')) {
     $('customTickersInput').addEventListener('keydown', (e) => {

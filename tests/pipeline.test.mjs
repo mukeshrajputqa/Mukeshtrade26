@@ -151,3 +151,26 @@ test('Skill 10 NYSE Clock detects 2026 Good Friday holiday and Christmas Eve ear
   const xmasEveAfterEarlyClose = getNyseClock(new Date('2026-12-24T18:30:00Z')); // 1:30 PM EST
   assert.equal(xmasEveAfterEarlyClose.market_state, 'AFTER_HOURS');
 });
+
+test('Optional Day Trade (5m Intraday) produces VWAP-gated setups, Est. Horizon, and still blocks traps', async () => {
+  const res = await runFullPipeline({ mode: 'demo', includeDayTrade: true });
+
+  // Swing picks keep their Est. Horizon (weeks/months)
+  assert.equal(res.top3.top3.length, 3);
+  for (const sw of res.top3.top3) {
+    assert.ok(sw.est_horizon && /week|month/i.test(sw.est_horizon), `Swing pick ${sw.ticker} must include Est. Horizon`);
+  }
+
+  // Day Trade picks exist alongside Swing, have Same Day horizon, and still block all 4 traps!
+  assert.ok(res.daytrade, 'Day Trade payload should be generated');
+  assert.ok(res.daytrade.top3.length >= 1, 'Demo Day Trade mode should find intraday setups');
+  const dtDisq = new Set(res.daytrade.disqualified.map((d) => d.ticker));
+  for (const trap of ['PLUG', 'CHPT', 'BBAI', 'LCID']) {
+    assert.ok(dtDisq.has(trap), `Day Trade mode must STILL disqualify trap ${trap}`);
+  }
+  for (const dtPick of res.daytrade.top3) {
+    assert.equal(dtPick.safety_badge, 'SAFE_CANDIDATE');
+    assert.match(dtPick.est_horizon, /Same Day/i);
+    assert.ok(dtPick.setup_levels.risk_reward >= 1.6);
+  }
+});

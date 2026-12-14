@@ -11,6 +11,7 @@ import { runFullPipeline } from './pipeline.mjs';
 import { calcIndicatorsForBars } from './modules/s02_indicators.mjs';
 import { calculateTradePlan, runRiskSizer } from './modules/s09_risk.mjs';
 import { getNyseClock } from './modules/s10_alerts.mjs';
+import { OHLCV_5M_DIR, runDayTradeScanner } from './modules/s11_daytrade.mjs';
 
 const FRONTEND_DIR = path.join(ROOT_DIR, 'frontend');
 const MIME = {
@@ -191,6 +192,28 @@ async function handleApi(req, res, urlObj) {
     return sendJson(res, 200, { mode: universe?.mode || 'demo', top3, trade_plan: tradePlan });
   }
 
+  // GET /api/daytrade (Optional 5m Intraday Day-Trade Recommendations)
+  if (req.method === 'GET' && pathname === '/api/daytrade') {
+    const daytrade = readJson(path.join(DATA_DIR, 'daytrade.json'));
+    const dayPlan = readJson(path.join(DATA_DIR, 'daytrade_plan.json'));
+    const universe = readJson(path.join(DATA_DIR, 'universe.json'));
+    if (!daytrade) return sendJson(res, 404, { error: 'No intraday day-trade scan yet. Click Run Scan.' });
+    return sendJson(res, 200, { mode: universe?.mode || 'demo', top3: daytrade, trade_plan: dayPlan });
+  }
+
+  // POST /api/daytrade/run (Quick 5m intraday refresh without re-running full daily universe)
+  if (req.method === 'POST' && pathname === '/api/daytrade/run') {
+    const body = await readBody(req);
+    const universe = readJson(path.join(DATA_DIR, 'universe.json'));
+    const mode = urlObj.searchParams.get('mode') || body.mode || universe?.mode || 'live';
+    try {
+      const dt = await runDayTradeScanner({ mode });
+      return sendJson(res, 200, { ok: true, mode, top3: dt.daytrade, trade_plan: dt.tradePlan });
+    } catch (err) {
+      return sendJson(res, 500, { error: err.message });
+    }
+  }
+
   // GET /api/scanner
   if (req.method === 'GET' && pathname === '/api/scanner') {
     const top3 = readJson(path.join(DATA_DIR, 'top3.json'));
@@ -215,30 +238,39 @@ async function handleApi(req, res, urlObj) {
     });
   }
 
-  // GET /api/ticker/:symbol
+  // GET /api/ticker/:symbol (supports ?tf=5m for Day Trade intraday chart & patterns)
   const tickerMatch = pathname.match(/^\/api\/ticker\/([A-Za-z0-9._-]+)$/);
   if (req.method === 'GET' && tickerMatch) {
     const sym = tickerMatch[1].toUpperCase();
+    const tf = urlObj.searchParams.get('tf') || '1d';
     const uni = readJson(path.join(DATA_DIR, 'universe.json'), { candidates: [] });
     const candidate = (uni.candidates || []).find((c) => c.ticker === sym);
     if (!candidate) return sendJson(res, 404, { error: `Ticker ${sym} not found in current scan` });
 
     const ohlcv = readJson(path.join(OHLCV_DIR, `${sym}.json`), { bars: [] });
-    const technicals = readJson(path.join(DATA_DIR, 'technicals.json'), { tickers: {} }).tickers?.[sym] || null;
-    const patterns = readJson(path.join(DATA_DIR, 'patterns.json'), { tickers: {} }).tickers?.[sym] || null;
+    let technicals = readJson(path.join(DATA_DIR, 'technicals.json'), { tickers: {} }).tickers?.[sym] || null;
+    let patterns = readJson(path.join(DATA_DIR, 'patterns.json'), { tickers: {} }).tickers?.[sym] || null;
     const news = readJson(path.join(DATA_DIR, 'news.json'), { tickers: {} }).tickers?.[sym] || null;
     const fundamentals = readJson(path.join(DATA_DIR, 'fundamentals.json'), { tickers: {} }).tickers?.[sym] || null;
     const safety = readJson(path.join(DATA_DIR, 'safety.json'), { tickers: {} }).tickers?.[sym] || null;
     const smartMoney = readJson(path.join(DATA_DIR, 'smart_money.json'), { tickers: {} }).tickers?.[sym] || null;
-    const tradePlan = readJson(path.join(DATA_DIR, 'trade_plan.json'), { plans: [] });
+    const tradePlan = readJson(path.join(DATA_DIR, tf === '5m' ? 'daytrade_plan.json' : 'trade_plan.json'), { plans: [] });
     const plan = (tradePlan.plans || []).find((p) => p.ticker === sym) || null;
 
-    // Attach chart EMA series for the last 130 bars for crisp rendering
     let chartSeries = null;
-    if (ohlcv.bars && ohlcv.bars.length >= 30) {
+    if (tf === '5m') {
+      const intra = readJson(path.join(OHLCV_5M_DIR, `${sym}.json`));
+      if (intra && intra.chart) {
+        chartSeries = { ...intra.chart, timeframe: '5m' };
+        technicals = { ...(technicals || {}), ...(intra.technicals || {}), trend_regime: intra.technicals?.above_vwap ? 'ABOVE_VWAP' : 'BELOW_VWAP' };
+        patterns = intra.patterns || patterns;
+      }
+    }
+    if (!chartSeries && ohlcv.bars && ohlcv.bars.length >= 30) {
       const { series } = calcIndicatorsForBars(ohlcv.bars);
       const sliceFrom = Math.max(0, ohlcv.bars.length - 130);
       chartSeries = {
+        timeframe: '1d',
         bars: ohlcv.bars.slice(sliceFrom),
         ema9: series.ema9.slice(sliceFrom),
         ema20: series.ema20.slice(sliceFrom),
@@ -249,6 +281,7 @@ async function handleApi(req, res, urlObj) {
 
     return sendJson(res, 200, {
       ticker: sym,
+      timeframe: chartSeries?.timeframe || '1d',
       candidate,
       chart: chartSeries,
       technicals,
@@ -264,16 +297,22 @@ async function handleApi(req, res, urlObj) {
   // POST /api/risk/calculate
   if (req.method === 'POST' && pathname === '/api/risk/calculate') {
     const body = await readBody(req);
-    const top3 = readJson(path.join(DATA_DIR, 'top3.json'), { top3: [] });
+    const strategy = body.strategy || 'swing';
+    const isDay = strategy === 'daytrade';
+    const sourceData = readJson(path.join(DATA_DIR, isDay ? 'daytrade.json' : 'top3.json'), { top3: [] });
     const technicals = readJson(path.join(DATA_DIR, 'technicals.json'), { tickers: {} });
     const overrides = {
       account_budget_usd: Number(body.account_budget_usd ?? 5000),
       max_risk_per_trade_pct: Number(body.max_risk_per_trade_pct ?? 1.5),
       cash_buffer_pct: Number(body.cash_buffer_pct ?? 20),
       max_position_pct: Number(body.max_position_pct ?? 20),
-      max_order_usd: Number(body.max_order_usd ?? 1500)
+      max_order_usd: Number(body.max_order_usd ?? 1500),
+      ...(isDay ? { min_risk_reward: 1.6 } : {})
     };
-    const plan = body.persist ? runRiskSizer(top3, technicals, overrides) : calculateTradePlan(top3, technicals, overrides);
+    const plan = !isDay && body.persist
+      ? runRiskSizer(sourceData, technicals, overrides)
+      : calculateTradePlan(sourceData, technicals, overrides);
+    if (isDay && body.persist) writeJsonAtomic(path.join(DATA_DIR, 'daytrade_plan.json'), plan);
     return sendJson(res, 200, plan);
   }
 

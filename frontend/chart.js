@@ -123,12 +123,14 @@ export class TradingPatternChart {
       ctx.fillText(`$${p.toFixed(2)}`, W - padR + 8, y + 4);
     }
 
-    // X-axis date ticks
+    // X-axis date / time ticks (HH:MM for 5m intraday, MM-DD for daily)
+    const isIntraday = this.data.timeframe === '5m' || (bars[0]?.time || '').length > 10;
     const stepX = Math.max(1, Math.floor(bars.length / 6));
     for (let i = 0; i < bars.length; i += stepX) {
       const x = xOf(i);
       ctx.fillStyle = '#647aa0';
-      ctx.fillText(bars[i].time.slice(5), x - 16, H - 7);
+      const lbl = isIntraday ? bars[i].time.slice(11, 16) : bars[i].time.slice(5);
+      ctx.fillText(lbl, x - 16, H - 7);
     }
 
     // Volume histogram
@@ -161,6 +163,11 @@ export class TradingPatternChart {
     if (this.options.ema20) drawMA(this.data.ema20, '#fbbf24');
     if (this.options.ema50) drawMA(this.data.ema50, '#a78bfa');
     if (this.options.sma200) drawMA(this.data.sma200, '#f472b6');
+    if (this.data.vwap) {
+      ctx.save();
+      drawMA(this.data.vwap, '#fb923c');
+      ctx.restore();
+    }
 
     // Candlesticks
     for (let i = 0; i < bars.length; i++) {
@@ -283,6 +290,7 @@ export class TradingPatternChart {
       const e9 = this.data.ema9?.[start + activeIdx];
       const e20 = this.data.ema20?.[start + activeIdx];
       const e50 = this.data.ema50?.[start + activeIdx];
+      const vwapVal = this.data.vwap?.[start + activeIdx];
       const chg = ab.open > 0 ? (((ab.close - ab.open) / ab.open) * 100).toFixed(2) : '0.00';
       const cls = ab.close >= ab.open ? 'chg-pos' : 'chg-neg';
       this.readoutEl.innerHTML = `
@@ -291,7 +299,8 @@ export class TradingPatternChart {
         <span>H: <strong>$${ab.high.toFixed(2)}</strong></span>
         <span>L: <strong>$${ab.low.toFixed(2)}</strong></span>
         <span>C: <strong class="${cls}">$${ab.close.toFixed(2)} (${Number(chg) >= 0 ? '+' : ''}${chg}%)</strong></span>
-        <span>Vol: <strong>${(ab.volume / 1e6).toFixed(2)}M</strong></span>
+        <span>Vol: <strong>${ab.volume >= 1e6 ? (ab.volume / 1e6).toFixed(2) + 'M' : Math.round(ab.volume / 1e3) + 'K'}</strong></span>
+        ${vwapVal != null ? `<span style="color:#fb923c"><strong>VWAP: $${vwapVal.toFixed(2)}</strong></span>` : ''}
         ${e9 != null ? `<span style="color:#38bdf8">EMA9: $${e9.toFixed(2)}</span>` : ''}
         ${e20 != null ? `<span style="color:#fbbf24">EMA20: $${e20.toFixed(2)}</span>` : ''}
         ${e50 != null ? `<span style="color:#a78bfa">EMA50: $${e50.toFixed(2)}</span>` : ''}

@@ -14,9 +14,11 @@ import { runSmartMoney } from './modules/s07_smart_money.mjs';
 import { runTop3Ranker } from './modules/s08_ranker.mjs';
 import { runRiskSizer } from './modules/s09_risk.mjs';
 import { runAlertsScheduler } from './modules/s10_alerts.mjs';
+import { runDayTradeScanner } from './modules/s11_daytrade.mjs';
 
-export async function runFullPipeline({ mode = 'demo', customWatchlist = null, maxCandidates = null, onStage = null } = {}) {
-  const emit = (step, label) => { if (onStage) onStage({ step, total: 10, label }); };
+export async function runFullPipeline({ mode = 'demo', customWatchlist = null, maxCandidates = null, includeDayTrade = true, onStage = null } = {}) {
+  const totalSteps = includeDayTrade ? 11 : 10;
+  const emit = (step, label) => { if (onStage) onStage({ step, total: totalSteps, label }); };
   const started = Date.now();
 
   emit(1, 'Scanning $1-$10 US equity universe & liquidity filters...');
@@ -54,6 +56,21 @@ export async function runFullPipeline({ mode = 'demo', customWatchlist = null, m
   emit(10, 'Updating NYSE clock & breakout/8-K alerts...');
   const alerts = runAlertsScheduler(top3, news);
 
+  let daytrade = null;
+  let daytradePlan = null;
+  if (includeDayTrade) {
+    emit(11, 'Scanning 5m intraday candles for optional Day-Trade setups (ORB, VWAP, 5m Flag)...');
+    const dt = await runDayTradeScanner({
+      mode,
+      universe,
+      safety,
+      news,
+      onProgress: (msg) => emit(11, msg)
+    });
+    daytrade = dt.daytrade;
+    daytradePlan = dt.tradePlan;
+  }
+
   return {
     mode,
     duration_ms: Date.now() - started,
@@ -66,7 +83,9 @@ export async function runFullPipeline({ mode = 'demo', customWatchlist = null, m
     smartMoney,
     top3,
     tradePlan,
-    alerts
+    alerts,
+    daytrade,
+    daytradePlan
   };
 }
 
@@ -81,9 +100,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }).then((res) => {
     console.log(`\nDone in ${res.duration_ms}ms.`);
     console.log(res.top3.market_regime_note);
-    console.log('\nTOP 3 SAFE $1-$10 SETUPS:');
+    console.log('\nTOP 3 SAFE $1-$10 SWING SETUPS (1-6 WEEKS):');
     for (const p of res.top3.top3) {
-      console.log(`  #${p.rank} ${p.ticker} ($${p.price.toFixed(2)}) | Score ${p.composite_score}/100 | Safety ${p.scores.safety} | Pattern: ${p.primary_pattern} | R:R ${p.setup_levels?.risk_reward}x`);
+      console.log(`  #${p.rank} ${p.ticker} ($${p.price.toFixed(2)}) | Score ${p.composite_score}/100 | Safety ${p.scores.safety} | Pattern: ${p.primary_pattern} | ${p.est_horizon} | R:R ${p.setup_levels?.risk_reward}x`);
+    }
+    if (res.daytrade) {
+      console.log('\nOPTIONAL TOP 3 DAY-TRADE SETUPS (5m INTRADAY • SAME DAY):');
+      for (const p of res.daytrade.top3) {
+        console.log(`  #${p.rank} ${p.ticker} ($${p.price.toFixed(2)}) | Score ${p.composite_score}/100 | Safety ${p.scores.safety} | Pattern: ${p.primary_pattern} | R:R ${p.setup_levels?.risk_reward}x`);
+      }
     }
     console.log(`\nBLOCKED TRAPS (${res.top3.disqualified.length}): ${res.top3.disqualified.map((d) => d.ticker).join(', ')}\n`);
   }).catch((err) => {

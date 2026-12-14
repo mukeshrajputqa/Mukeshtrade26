@@ -87,6 +87,7 @@ export function calculateTradePlan(top3Data, technicalsData, overrides = null) {
       ticker: sym,
       verdict,
       block_reasons: blockReasons,
+      est_horizon: pick.est_horizon || '2–4 weeks',
       entry_type: 'LIMIT_OR_BREAKOUT',
       entry_price: Number(entry.toFixed(2)),
       stop_loss: Number(stop.toFixed(2)),
