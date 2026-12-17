@@ -3,11 +3,13 @@
   "default_mode": "live",
   "sec_user_agent": "",
   "live_scan_cooldown_sec": 15,
-  "max_live_candidates": 80,
+  "max_live_candidates": 100,
   "default_live_watchlist": [
-    "SOFI", "PLTR", "F", "NU", "RKLB", "BBAI", "ACHR", "JOBY",
-    "MARA", "RIOT", "CLSK", "LCID", "NIO", "SNAP", "GRAB", "VALE",
-    "GOLD", "BTG", "KGC", "UEC", "DNN", "PLUG", "CHPT", "OPEN",
-    "CLOV", "HIMS", "HOOD", "AAL", "CCL", "NCLH", "LUMN", "NOK"
+    "SOFI", "NIO", "SNAP", "GRAB", "VALE", "BTG", "KGC", "UEC", "DNN", "NOK",
+    "F", "NU", "RKLB", "BBAI", "ACHR", "JOBY", "MARA", "RIOT", "CLSK", "LCID",
+    "PLUG", "CHPT", "OPEN", "CLOV", "AAL", "CCL", "NCLH", "LUMN", "ADT", "AMC",
+    "TU", "ZIP", "BORR", "ABEV", "ITUB", "BBD", "PBR", "HL", "AG", "CDE",
+    "RIG", "TELL", "SIRI", "WBD", "PARA", "HBI", "VFC", "GPS", "JBLU", "SAVE",
+    "RXRX", "DNA", "NVAX", "TLRY", "SNDL", "CGC", "SPCE", "GOEV", "QS", "ENVX"
   ]
 }

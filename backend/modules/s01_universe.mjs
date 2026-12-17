@@ -68,15 +68,17 @@ async function discoverLiveSub10FromNasdaq({ minP, maxP, minVol, minDVol, minMca
   let totalExchangeScanned = 0;
   const excluded = { out_of_price_band: 0, low_volume_or_mcap: 0, etf_warrant_spac_otc: 0, insufficient_history: 0 };
 
-  try {
-    const url = 'https://api.nasdaq.com/api/screener/stocks?tableonly=true&download=true';
-    const res = await fetch(url, {
-      headers: { 'User-Agent': BROWSER_UA, Accept: 'application/json' },
-      signal: AbortSignal.timeout(15000)
-    });
-    if (res.ok) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const url = 'https://api.nasdaq.com/api/screener/stocks?tableonly=true&download=true';
+      const res = await fetch(url, {
+        headers: { 'User-Agent': BROWSER_UA, Accept: 'application/json' },
+        signal: AbortSignal.timeout(18000)
+      });
+      if (!res.ok) continue;
       const json = await res.json();
       const rows = json?.data?.rows || json?.data?.table?.rows || [];
+      if (!rows.length) continue;
       totalExchangeScanned = rows.length;
 
       for (const r of rows) {
@@ -111,9 +113,10 @@ async function discoverLiveSub10FromNasdaq({ minP, maxP, minVol, minDVol, minMca
           market_cap: mcap
         });
       }
+      if (allRows.length > 0) break;
+    } catch {
+      await sleep(500);
     }
-  } catch {
-    // fallback handled by caller
   }
 
   // Blend top liquid leaders (65%) + top healthy momentum movers +1.5%..+30% (35%)

@@ -100,12 +100,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }).then((res) => {
     console.log(`\nDone in ${res.duration_ms}ms.`);
     console.log(res.top3.market_regime_note);
-    console.log('\nTOP 3 SAFE $1-$10 SWING SETUPS (1-6 WEEKS):');
+    console.log('\nTOP 5 SAFE $1-$10 SWING SETUPS (1-6 WEEKS):');
     for (const p of res.top3.top3) {
       console.log(`  #${p.rank} ${p.ticker} ($${p.price.toFixed(2)}) | Score ${p.composite_score}/100 | Safety ${p.scores.safety} | Pattern: ${p.primary_pattern} | ${p.est_horizon} | R:R ${p.setup_levels?.risk_reward}x`);
     }
     if (res.daytrade) {
-      console.log('\nOPTIONAL TOP 3 DAY-TRADE SETUPS (5m INTRADAY • SAME DAY):');
+      console.log('\nOPTIONAL TOP 5 DAY-TRADE SETUPS (5m INTRADAY • SAME DAY):');
       for (const p of res.daytrade.top3) {
         console.log(`  #${p.rank} ${p.ticker} ($${p.price.toFixed(2)}) | Score ${p.composite_score}/100 | Safety ${p.scores.safety} | Pattern: ${p.primary_pattern} | R:R ${p.setup_levels?.risk_reward}x`);
       }

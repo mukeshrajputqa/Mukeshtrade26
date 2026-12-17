@@ -309,6 +309,29 @@ export function analyzeIntraday5m(bars) {
     });
   }
 
+  // 5. 5m EMA9 / VWAP Trend Continuation Pullback (strong intraday uptrend above VWAP)
+  if (aboveVwap && curEma9 && curEma20 && curEma9 > curEma20 && last.close >= curEma9 * 0.996 && sessionBars.length >= 10) {
+    const recent4Low = Math.min(...sessionBars.slice(-5).map((b) => b.low));
+    const pulledNearEma = recent4Low <= curEma9 * 1.008 && recent4Low >= curVwap * 0.994;
+    if (pulledNearEma && curRsi >= 48 && curRsi <= 74) {
+      const entry = last.close;
+      const stop = Math.min(recent4Low - curAtr * 0.3, curVwap - curAtr * 0.3, entry - curAtr * 1.1);
+      const target = entry + (entry - stop) * 2.05;
+      pushPattern({
+        name: '5m EMA9/VWAP Trend Pullback',
+        status: last.close > last.open ? 'RETESTING' : 'FORMING',
+        confidence: 70 + (barRvol >= 1.15 ? 8 : 0),
+        entry, stop, target,
+        volConfirmed: barRvol >= 1.15,
+        overlays: [
+          { time: sessionBars[Math.max(0, sessionBars.length - 6)].time, price: round2(curVwap), label: 'VWAP' },
+          { time: sessionBars[sessionBars.length - 2].time, price: round2(recent4Low), label: 'EMA9 Dip' },
+          { time: last.time, price: round2(last.close), label: 'Bounce' }
+        ]
+      });
+    }
+  }
+
   patterns.sort((a, b) => b.confidence - a.confidence);
   const primary = patterns[0] || null;
 
@@ -359,10 +382,10 @@ export async function runDayTradeScanner({ mode = 'demo', universe = null, safet
   const nws = news || readJson(path.join(DATA_DIR, 'news.json'), { tickers: {} });
   const asOf = new Date().toISOString();
 
-  // Select top 30 most active $1-$10 candidates for 5m intraday scan (keep traps in audit too!)
+  // Select top 40 most active $1-$10 candidates for 5m intraday scan (keep traps in audit too!)
   const pool = [...(uni.candidates || [])]
     .sort((a, b) => (b.rvol * Math.log10(Math.max(10, b.avg_dollar_vol_20d))) - (a.rvol * Math.log10(Math.max(10, a.avg_dollar_vol_20d))))
-    .slice(0, 30);
+    .slice(0, 40);
 
   const demoStyles = { SOFI: 'orb', RKLB: 'flag5m', NU: 'vwap_reclaim', GRAB: 'orb', BTG: 'flag5m', NOK: 'vwap_reclaim', ACHR: 'orb' };
   const eligible = [];
@@ -482,15 +505,17 @@ export async function runDayTradeScanner({ mode = 'demo', universe = null, safet
   eligible.sort((a, b) => b.composite_score - a.composite_score);
   runnerUps.sort((a, b) => b.composite_score - a.composite_score);
 
-  const top3 = eligible.slice(0, 3).map((r, idx) => ({ rank: idx + 1, ...r }));
-  const rest = [...eligible.slice(3), ...runnerUps];
+  const topN = 5;
+  const topPicks = eligible.slice(0, topN).map((r, idx) => ({ rank: idx + 1, ...r }));
+  const rest = [...eligible.slice(topN), ...runnerUps];
 
-  const note = top3.length === 3
-    ? `Day Trade (5m): ${pool.length} liquid $1-$10 stocks scanned intraday • ${eligible.length} active VWAP/ORB/5m-Flag setups • ${disqualified.length} traps blocked.`
-    : `Day Trade (5m): Only ${top3.length} of ${pool.length} stocks met strict VWAP + Safety + 5m pattern rules — wait for clean intraday triggers.`;
+  const note = topPicks.length >= topN
+    ? `Day Trade (5m): ${pool.length} liquid $1-$10 stocks scanned intraday • ${eligible.length} active VWAP/ORB/5m-Flag setups • Top ${topN} selected • ${disqualified.length} traps blocked.`
+    : `Day Trade (5m): Only ${topPicks.length} of ${pool.length} stocks met strict VWAP + Safety + 5m pattern rules — wait for clean intraday triggers.`;
 
   const daytradeOut = {
     as_of: asOf,
+    top_n: topN,
     strategy: 'daytrade',
     timeframe: '5m',
     market_regime_note: note,
@@ -498,11 +523,12 @@ export async function runDayTradeScanner({ mode = 'demo', universe = null, safet
       total_scanned_exchange: uni.total_scanned,
       liquid_sub10: pool.length,
       eligible_safe: eligible.length,
-      top3_selected: top3.length,
+      top_n_target: topN,
+      top3_selected: topPicks.length,
       soft_filtered: runnerUps.length,
       hard_disqualified_traps: disqualified.length
     },
-    top3,
+    top3: topPicks,
     runner_ups: rest,
     disqualified
   };

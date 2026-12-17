@@ -28,10 +28,12 @@ const PATTERN_HORIZON = {
   'Bull Flag': '1–3 weeks',
   'Bollinger Squeeze Breakout': '1–3 weeks',
   'Uptrend EMA20 Pullback Bounce': '1–3 weeks',
+  '20-Day Range Breakout': '1–3 weeks',
   'Ascending Triangle': '2–6 weeks',
   'Double Bottom (W)': '2–6 weeks',
   'VCP Volatility Contraction': '2–6 weeks',
   'Breakout & Retest': '2–6 weeks',
+  'Higher-Low Trend Channel': '2–6 weeks',
   'Cup & Handle': '1–3 months',
   'Golden Cross (50/200)': '1–3 months'
 };
@@ -470,6 +472,86 @@ function detectUptrendPullbackBounce(bars, series, atr14, avgVol20) {
   });
 }
 
+// 8c. 20-Day Consolidation Range Breakout
+function detectRangeBreakout20(bars, series, atr14, avgVol20) {
+  const n = bars.length;
+  if (n < 35) return null;
+  const last = bars[n - 1];
+  const win = bars.slice(n - 22, n - 1);
+  const high20 = Math.max(...win.map((b) => b.high));
+  const low20 = Math.min(...win.map((b) => b.low));
+  const rangePct = (high20 - low20) / Math.max(0.01, low20);
+  const e50 = series.ema50[n - 1];
+  // Tight 20-day box (6%..24% height) above EMA50 with price pressing/breaking top of box
+  if (rangePct < 0.06 || rangePct > 0.26 || !e50 || last.close < e50) return null;
+  if (last.close < high20 * 0.985 || last.close > high20 * 1.06) return null;
+
+  const entry = Math.max(high20, last.close);
+  const stop = Math.min(Math.max(low20, entry - atr14 * 1.6), entry - atr14 * 1.1);
+  const risk = entry - stop;
+  if (risk <= 0) return null;
+  const target = entry + Math.max(high20 - low20, risk * 2.1);
+  const volConfirmed = last.volume >= avgVol20 * 1.15;
+
+  return makeSetup({
+    name: '20-Day Range Breakout',
+    bias: 'BULLISH',
+    status: last.close >= high20 ? 'BREAKOUT_TRIGGERED' : 'FORMING',
+    confidence: 69 + (last.close >= high20 ? 7 : 0) + (volConfirmed ? 7 : 0),
+    entry,
+    stop,
+    target,
+    volConfirmed,
+    detectedOn: last.time,
+    overlays: [
+      { time: win[0].time, price: round2(high20), label: 'Box Top' },
+      { time: win[Math.floor(win.length / 2)].time, price: round2(low20), label: 'Box Low' },
+      { time: last.time, price: round2(entry), label: 'Break' }
+    ]
+  });
+}
+
+// 8d. Higher-Low Trend Channel (Steady Uptrend Support)
+function detectHigherLowChannel(bars, pivots, series, atr14, avgVol20) {
+  const n = bars.length;
+  const last = bars[n - 1];
+  const e20 = series.ema20[n - 1];
+  const e50 = series.ema50[n - 1];
+  const rsi = series.rsi[n - 1] ?? 50;
+  if (!e20 || !e50 || last.close < e50 || rsi < 42 || rsi > 72) return null;
+
+  const recentLows = pivots.lows.filter((p) => p.idx >= n - 55 && p.idx <= n - 3);
+  if (recentLows.length < 2) return null;
+  const l1 = recentLows[recentLows.length - 2];
+  const l2 = recentLows[recentLows.length - 1];
+  if (l2.price <= l1.price * 1.015) return null; // must be higher low
+  if (last.close < l2.price * 1.01 || last.close > l2.price * 1.18) return null;
+
+  const entry = last.close;
+  const stop = Math.min(l2.price - atr14 * 0.25, entry - atr14 * 1.2);
+  const risk = entry - stop;
+  if (risk <= 0) return null;
+  const target = entry + risk * 2.15;
+  const volConfirmed = last.volume >= avgVol20 * 1.05;
+
+  return makeSetup({
+    name: 'Higher-Low Trend Channel',
+    bias: 'BULLISH',
+    status: last.close > e20 ? 'RETESTING' : 'FORMING',
+    confidence: 66 + (last.close > e20 ? 6 : 0) + (volConfirmed ? 5 : 0),
+    entry,
+    stop,
+    target,
+    volConfirmed,
+    detectedOn: last.time,
+    overlays: [
+      { time: l1.time, price: round2(l1.price), label: 'HL1' },
+      { time: l2.time, price: round2(l2.price), label: 'HL2' },
+      { time: last.time, price: round2(entry), label: 'Trend' }
+    ]
+  });
+}
+
 // 9. Bearish Warning Structures (Failed Breakout / Bull Trap / Death Cross / Double Top)
 function detectBearishWarnings(bars, series, atr14, avgVol20) {
   const n = bars.length;
@@ -574,6 +656,8 @@ export function analyzePatternsForBars(bars) {
     detectBreakoutRetest(bars, pivots, atr14, avgVol20),
     detectGoldenCross(bars, series, atr14, avgVol20),
     detectUptrendPullbackBounce(bars, series, atr14, avgVol20),
+    detectRangeBreakout20(bars, series, atr14, avgVol20),
+    detectHigherLowChannel(bars, pivots, series, atr14, avgVol20),
     ...detectBearishWarnings(bars, series, atr14, avgVol20)
   ].filter(Boolean);
 

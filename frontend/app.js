@@ -129,9 +129,9 @@ function renderKpis() {
       <div class="kpi-sub">Safety ≥ 70 • Bullish Pattern • R:R ≥ 1.8</div>
     </div>
     <div class="kpi-card">
-      <div class="kpi-label">Top 3 Picks Selected</div>
-      <div class="kpi-val" style="color:var(--emerald)">${counts.top3_selected} / 3</div>
-      <div class="kpi-sub">Sector-diversified highest composite score</div>
+      <div class="kpi-label">Top ${state.top3Payload?.top3?.top_n || 5} Picks Selected</div>
+      <div class="kpi-val" style="color:var(--emerald)">${counts.top3_selected} / ${counts.top_n_target || 5}</div>
+      <div class="kpi-sub">Safety-first highest composite setups</div>
     </div>
     <div class="kpi-card">
       <div class="kpi-label">Traps Hard-Blocked</div>
@@ -151,16 +151,21 @@ function renderTop3() {
   if (!top3) return;
   $('regimeNote').textContent = top3.market_regime_note;
 
+  const targetSlots = top3.top_n || 5;
+  const picks = top3.top3 || [];
+  // Show all found picks, plus at most 1 clean empty safety-gate card if fewer than targetSlots qualified
+  const renderCount = picks.length >= targetSlots ? targetSlots : Math.max(1, picks.length + (picks.length < targetSlots ? 1 : 0));
   const cards = [];
-  for (let slot = 0; slot < 3; slot++) {
-    const p = top3.top3[slot];
+  for (let slot = 0; slot < renderCount; slot++) {
+    const p = picks[slot];
     if (!p) {
+      const remaining = targetSlots - picks.length;
       cards.push(`
         <div class="podium-card empty-slot">
           <div style="font-size:28px">🛡️</div>
-          <strong>Slot #${slot + 1} Empty — Strict Safety Gate Active</strong>
-          <p style="font-size:12px;color:var(--text-muted);max-width:260px">
-            Fewer than 3 stocks passed all dilution, liquidity, news, and pattern gates today. Cash is a position.
+          <strong>${remaining} Open Slot${remaining > 1 ? 's' : ''} — Strict Safety Gate Active</strong>
+          <p style="font-size:12px;color:var(--text-muted);max-width:270px">
+            Only ${picks.length} of ${targetSlots} slots filled because remaining stocks failed dilution, trend, VWAP, or R:R safety gates. Cash is a position.
           </p>
         </div>
       `);
@@ -504,8 +509,8 @@ function applyActiveStrategy() {
   $('daytradeNotice').classList.toggle('active', isDay);
   $('refreshDayBtn').style.display = isDay ? 'inline-flex' : 'none';
   $('podiumHeading').textContent = isDay
-    ? '⚡ Optional Top 3 Intraday $1–$10 Day-Trade Setups (5m)'
-    : '🏆 Top 3 Risk-Filtered $1–$10 Swing Setups (Daily)';
+    ? '⚡ Optional Top 5 Intraday $1–$10 Day-Trade Setups (5m)'
+    : '🏆 Top 5 Risk-Filtered $1–$10 Swing Setups (Daily)';
   $('strategyMeta').textContent = isDay
     ? '5m intraday candles • ORB 30m, VWAP Reclaim, 5m Bull Flag, PDH Break • Same-day exit'
     : 'Daily candlestick patterns • Hold 1–6 weeks (1–3 mos for Cup & Handle)';
@@ -578,7 +583,7 @@ async function refreshDayTradeOnly() {
 
 async function triggerScan() {
   const mode = $('scanModeSelect').value;
-  const limit = Number($('scanDepthSelect')?.value || 80);
+  const limit = Number($('scanDepthSelect')?.value || 100);
   const rawTickers = ($('customTickersInput')?.value || '').trim();
   const watchlist = rawTickers
     ? rawTickers.split(/[\s,;]+/).map((s) => s.trim().toUpperCase()).filter(Boolean)

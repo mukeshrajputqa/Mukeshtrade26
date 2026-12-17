@@ -10,7 +10,7 @@ import { rankUniverse } from '../backend/modules/s08_ranker.mjs';
 import { calculateTradePlan } from '../backend/modules/s09_risk.mjs';
 import { getNyseClock, evaluateAlerts } from '../backend/modules/s10_alerts.mjs';
 
-test('Full Demo Pipeline runs end-to-end and selects strictly $1-$10 SAFE Top 3', async () => {
+test('Full Demo Pipeline runs end-to-end and selects strictly $1-$10 SAFE Top 5', async () => {
   const res = await runFullPipeline({ mode: 'demo' });
 
   assert.ok(res.universe.candidates.length >= 10, 'Should scan at least 10 liquid sub-$10 stocks');
@@ -19,7 +19,7 @@ test('Full Demo Pipeline runs end-to-end and selects strictly $1-$10 SAFE Top 3'
     assert.ok(c.avg_dollar_vol_20d >= 2_000_000, `${c.ticker} must meet $2M dollar volume floor`);
   }
 
-  assert.equal(res.top3.top3.length, 3, 'Should pick exactly 3 safe setups in demo dataset');
+  assert.equal(res.top3.top3.length, 5, 'Should pick exactly 5 safe setups in demo dataset');
   for (const pick of res.top3.top3) {
     assert.equal(pick.safety_badge, 'SAFE_CANDIDATE');
     assert.equal(pick.hard_disqualified, false);
@@ -156,7 +156,7 @@ test('Optional Day Trade (5m Intraday) produces VWAP-gated setups, Est. Horizon,
   const res = await runFullPipeline({ mode: 'demo', includeDayTrade: true });
 
   // Swing picks keep their Est. Horizon (weeks/months)
-  assert.equal(res.top3.top3.length, 3);
+  assert.equal(res.top3.top3.length, 5);
   for (const sw of res.top3.top3) {
     assert.ok(sw.est_horizon && /week|month/i.test(sw.est_horizon), `Swing pick ${sw.ticker} must include Est. Horizon`);
   }

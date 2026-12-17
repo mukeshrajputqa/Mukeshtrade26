@@ -3,17 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>$1–$10 Safe Stock Scanner & Top-3 Pattern Dashboard</title>
+  <title>$1–$10 Safe Stock Scanner & Top-5 Pattern Dashboard</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
   <!-- Header -->
   <header class="header">
     <div class="brand">
-      <div class="brand-logo">$3</div>
+      <div class="brand-logo">$5</div>
       <div>
         <h1>Sub-$10 Safe Setup Scanner</h1>
-        <div class="brand-sub">11-Skill Pipeline • $1–$10 Scan • All Patterns • News/8-K • Dilution Safety Guard</div>
+        <div class="brand-sub">Top-5 Picker • $1–$10 Scan • All Patterns • News/8-K • Dilution Safety Guard</div>
       </div>
     </div>
 
@@ -25,9 +25,9 @@
         <option value="demo">Demo Mode (Offline Fixtures)</option>
       </select>
       <select id="scanDepthSelect" class="mode-select" title="How many top liquid/momentum $1-$10 stocks to deep-scan">
-        <option value="40">Scan Top 40</option>
-        <option value="80" selected>Scan Top 80</option>
-        <option value="120">Scan Top 120</option>
+        <option value="60">Scan Top 60</option>
+        <option value="100" selected>Scan Top 100</option>
+        <option value="140">Scan Top 140</option>
       </select>
       <button id="runScanBtn" class="btn btn-primary">▶ Run Live Scan</button>
       <button id="alertsBtn" class="btn">🔔 Alerts <span id="alertsCount" class="pill pill-cyan" style="padding:1px 7px;font-size:11px">0</span></button>
@@ -90,10 +90,10 @@
       <div><strong>⚡ INTRADAY DAY-TRADE MODE (5m Candles + Session VWAP):</strong> Same-day setups only — plan to close before <strong>3:50 PM ET</strong>. Free quotes may lag real-time tape; always confirm live bid/ask on your broker and mind US PDT rules (&lt;$25k margin).</div>
     </div>
 
-    <!-- Hero Top 3 Safe Picks -->
+    <!-- Hero Top 5 Safe Picks -->
     <section>
       <div class="section-head">
-        <h2 id="podiumHeading">🏆 Top 3 Risk-Filtered $1–$10 Swing Setups</h2>
+        <h2 id="podiumHeading">🏆 Top 5 Risk-Filtered $1–$10 Swing Setups</h2>
         <span id="regimeNote" class="section-note">Loading scan summary...</span>
       </div>
       <div id="top3Podium" class="podium-grid"></div>
@@ -164,8 +164,8 @@
               <input type="number" id="inCashBuf" value="20" min="0" max="80" step="5" />
             </div>
             <div class="form-row">
-              <label><span>Max Position Cap (%)</span><span class="mono" id="lblPosCap">20%</span></label>
-              <input type="number" id="inPosCap" value="20" min="5" max="40" step="5" />
+              <label><span>Max Position Cap (%)</span><span class="mono" id="lblPosCap">16%</span></label>
+              <input type="number" id="inPosCap" value="16" min="5" max="40" step="2" />
             </div>
             <button id="recalcRiskBtn" class="btn btn-primary" style="width:100%;justify-content:center">Recalculate Paper Trade Plan</button>
           </div>

@@ -15,10 +15,11 @@ export function rankUniverse({ universe, technicals, patterns, news, fundamental
   const wFlow = cfg.smart_money ?? 0.05;
   const wTotal = wSafety + wPattern + wTech + wNews + wFund + wFlow;
 
+  const topN = Number(cfg.top_n ?? 5);
   const minSafety = cfg.min_safety_score ?? 70;
   const minNews = cfg.min_news_score ?? 45;
   const minRR = cfg.min_risk_reward ?? 1.8;
-  const maxSameSector = cfg.max_same_sector_in_top3 ?? 2;
+  const maxSameSector = cfg.max_same_sector_in_top ?? cfg.max_same_sector_in_top3 ?? 2;
 
   const eligible = [];
   const rejected = [];
@@ -143,16 +144,26 @@ export function rankUniverse({ universe, technicals, patterns, news, fundamental
     return b.composite_score - a.composite_score;
   });
 
-  // Select Top 3 respecting sector diversification cap (never lowering gates!)
-  const top3 = [];
-  const runnerUps = [];
+  // Select Top N (default 5) prioritizing sector diversity first, then filling remaining
+  // slots from other strictly eligible safe stocks without ever lowering safety gates!
+  const topPicks = [];
+  const overflowEligible = [];
   const sectorCounts = {};
 
   for (const item of eligible) {
     const secCount = sectorCounts[item.sector] || 0;
-    if (top3.length < 3 && secCount < maxSameSector) {
-      top3.push({ rank: top3.length + 1, ...item });
+    if (topPicks.length < topN && secCount < maxSameSector) {
+      topPicks.push({ rank: topPicks.length + 1, ...item });
       sectorCounts[item.sector] = secCount + 1;
+    } else {
+      overflowEligible.push(item);
+    }
+  }
+  // Pass 2: if still fewer than topN and additional safe stocks exist, fill up to topN
+  const runnerUps = [];
+  for (const item of overflowEligible) {
+    if (topPicks.length < topN) {
+      topPicks.push({ rank: topPicks.length + 1, ...item });
     } else {
       runnerUps.push(item);
     }
@@ -161,12 +172,13 @@ export function rankUniverse({ universe, technicals, patterns, news, fundamental
   const hardDisq = rejected.filter((r) => r.hard_disqualified);
   const softRejected = rejected.filter((r) => !r.hard_disqualified);
 
-  const note = top3.length === 3
-    ? `${universe.passed_count} liquid $1-$10 stocks scanned • ${eligible.length} passed all safety & pattern gates • ${hardDisq.length} dilution/delisting/pump traps blocked.`
-    : `Only ${top3.length} of ${universe.passed_count} scanned stocks met all strict safety & pattern gates today — cash is a position.`;
+  const note = topPicks.length >= topN
+    ? `${universe.passed_count} liquid $1-$10 stocks scanned • ${eligible.length} passed all safety & pattern gates • Top ${topN} selected • ${hardDisq.length} traps blocked.`
+    : `Only ${topPicks.length} of ${universe.passed_count} scanned stocks met all strict safety & pattern gates today — cash is a position.`;
 
   return {
     as_of: universe.as_of || new Date().toISOString(),
+    top_n: topN,
     market_regime_note: note,
     weights_used: {
       safety: wSafety, pattern: wPattern, technical: wTech,
@@ -176,11 +188,12 @@ export function rankUniverse({ universe, technicals, patterns, news, fundamental
       total_scanned_exchange: universe.total_scanned,
       liquid_sub10: universe.passed_count,
       eligible_safe: eligible.length,
-      top3_selected: top3.length,
+      top_n_target: topN,
+      top3_selected: topPicks.length,
       soft_filtered: softRejected.length,
       hard_disqualified_traps: hardDisq.length
     },
-    top3,
+    top3: topPicks,
     runner_ups: [...runnerUps, ...softRejected],
     disqualified: hardDisq
   };
